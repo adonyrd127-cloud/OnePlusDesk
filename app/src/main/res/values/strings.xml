@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OnePlusDesk</string>
+    <string name="desktop_activity_label">OnePlusDesk Escritorio</string>
+    <string name="notification_service_label">Notificaciones de OnePlusDesk</string>
+</resources>

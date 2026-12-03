@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monitor frame -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,30C24,26.69 26.69,24 30,24L78,24C81.31,24 84,26.69 84,30L84,64C84,67.31 81.31,70 78,70L30,70C26.69,70 24,67.31 24,64Z" />
+    <!-- Monitor inner screen -->
+    <path
+        android:fillColor="#121218"
+        android:pathData="M29,30L79,30L79,64L29,64Z" />
+    <!-- OnePlus red accent window inside desktop -->
+    <path
+        android:fillColor="#EB0028"
+        android:pathData="M34,35L56,35L56,51L34,51Z" />
+    <!-- Secondary dark window -->
+    <path
+        android:fillColor="#343744"
+        android:pathData="M59,38L74,38L74,55L59,55Z" />
+    <!-- Taskbar strip -->
+    <path
+        android:fillColor="#262832"
+        android:pathData="M29,59L79,59L79,64L29,64Z" />
+    <path
+        android:fillColor="#EB0028"
+        android:pathData="M32,60.5L38,60.5L38,62.5L32,62.5Z" />
+    <!-- Stand -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M49,70L59,70L59,77L49,77Z" />
+    <path
+        android:fillColor="#EB0028"
+        android:pathData="M38,77L70,77C71.66,77 73,78.34 73,80L73,81L35,81L35,80C35,78.34 36.34,77 38,77Z" />
+</vector>
