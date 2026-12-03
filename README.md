@@ -1,3 +1,5 @@
+![OnePlusDesk Cover](docs/oneplusdesk-cover.jpg)
+
 # OnePlusDesk
 
 Aplicación de modo escritorio estilo Samsung DeX para **OnePlus 15 (OxygenOS / ColorOS 17 · Android 15–17)** conectado a monitores externos por USB-C a HDMI (DisplayPort Alt Mode), construida **100% con APIs públicas oficiales del SDK de Android (Nivel 1: sin root, sin Shizuku, sin ADB)**.
