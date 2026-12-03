@@ -170,7 +170,8 @@ fun DesktopScreen(
 
                 FloatingWindowLayer(
                     manager = windowManager,
-                    linkedFilesTreeUri = state.linkedFilesTreeUri
+                    linkedFilesTreeUri = state.linkedFilesTreeUri,
+                    iconCache = viewModel.iconCache
                 )
 
                 if (state.activeOverlay != DesktopOverlay.NONE) {

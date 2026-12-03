@@ -160,6 +160,8 @@ class MainActivity : ComponentActivity() {
                         onOpenOverlayPermission = ::openOverlayPermissionSettings,
                         onOpenDeveloperOptions = ::openDeveloperOptions,
                         onOpenNotificationAccess = ::openNotificationListenerSettings,
+                        onOpenHomeSettings = ::openHomeSettings,
+                        onOpenDisplaySettings = ::openDisplaySettings,
                         onPickGalleryWallpaper = {
                             pickWallpaperLauncher.launch(arrayOf("image/*"))
                         },
@@ -551,6 +553,42 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(
                     this,
                     "No se pudo abrir la configuración de notificaciones.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun openHomeSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this,
+                        "No se pudo abrir la selección de App de inicio.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun openDisplaySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(
+                    this,
+                    "No se pudo abrir los ajustes de pantalla.",
                     Toast.LENGTH_SHORT
                 ).show()
             }

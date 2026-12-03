@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mouse
@@ -99,6 +100,7 @@ import com.oneplusdesk.app.data.WallpaperPreset
 import com.oneplusdesk.app.data.WallpaperSelection
 import com.oneplusdesk.app.display.ExternalDisplayInfo
 import com.oneplusdesk.app.display.WindowSizeProfile
+import com.oneplusdesk.app.ui.desktop.DesktopAppBadgeIcon
 import com.oneplusdesk.app.ui.theme.DeskBackground
 import com.oneplusdesk.app.ui.theme.DeskBorderSubtle
 import com.oneplusdesk.app.ui.theme.DeskSuccessGreen
@@ -123,6 +125,8 @@ fun PhoneDashboardScreen(
     onOpenOverlayPermission: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
+    onOpenHomeSettings: () -> Unit = {},
+    onOpenDisplaySettings: () -> Unit = {},
     onPickGalleryWallpaper: () -> Unit,
     onPickFilesFolder: () -> Unit = {}
 ) {
@@ -130,6 +134,8 @@ fun PhoneDashboardScreen(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val notificationGranted by viewModel.isNotificationAccessGranted.collectAsStateWithLifecycle()
     val overlayGranted by viewModel.isOverlayPermissionGranted.collectAsStateWithLifecycle()
+    val isHomeBridgeEnabled by viewModel.isHomeBridgeEnabled.collectAsStateWithLifecycle()
+    val isDefaultHomeRoleHeld by viewModel.isDefaultHomeRoleHeld.collectAsStateWithLifecycle()
     val activeExternalCount by viewModel.activeExternalCount.collectAsStateWithLifecycle()
     val isPersistentRunning by viewModel.isPersistentServiceRunning.collectAsStateWithLifecycle()
     val nativeDesktopBlockedReason by viewModel.nativeDesktopBlockedReason.collectAsStateWithLifecycle()
@@ -190,11 +196,20 @@ fun PhoneDashboardScreen(
 
             DesktopWebAppsAndFilesCard(
                 customWebApps = prefs.customWebApps,
+                iconCache = viewModel.iconCache,
                 hasLinkedFolder = !prefs.linkedFilesTreeUri.isNullOrBlank(),
                 onAddWebApp = viewModel::addCustomWebApp,
                 onRemoveWebApp = viewModel::removeCustomWebApp,
                 onPickFilesFolder = onPickFilesFolder,
                 onClearFilesFolder = { viewModel.setLinkedFilesTreeUri(null) }
+            )
+
+            SecondaryLauncherBridgeCard(
+                isBridgeEnabled = isHomeBridgeEnabled,
+                isDefaultHomeRoleHeld = isDefaultHomeRoleHeld,
+                onToggleBridge = viewModel::setHomeBridgeEnabled,
+                onOpenHomeSettings = onOpenHomeSettings,
+                onOpenDisplaySettings = onOpenDisplaySettings
             )
 
             OnePlusSetupGuideCard(
@@ -799,6 +814,7 @@ private fun MouseAndTouchpadCard(
 @Composable
 private fun DesktopWebAppsAndFilesCard(
     customWebApps: List<DesktopWebApp>,
+    iconCache: AppIconCache,
     hasLinkedFolder: Boolean,
     onAddWebApp: (String, String) -> Boolean,
     onRemoveWebApp: (String) -> Unit,
@@ -913,8 +929,14 @@ private fun DesktopWebAppsAndFilesCard(
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                DesktopAppBadgeIcon(
+                                    webApp = webApp,
+                                    builtInKind = null,
+                                    iconCache = iconCache,
+                                    size = 28.dp
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = webApp.name,
@@ -1153,6 +1175,151 @@ private fun BlockedLaunchPolicyCard(
                             selectedBorderColor = OnePlusRed
                         )
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecondaryLauncherBridgeCard(
+    isBridgeEnabled: Boolean,
+    isDefaultHomeRoleHeld: Boolean,
+    onToggleBridge: (Boolean) -> Unit,
+    onOpenHomeSettings: () -> Unit,
+    onOpenDisplaySettings: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = DeskSurface),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isDefaultHomeRoleHeld) DeskSuccessGreen.copy(alpha = 0.55f) else DeskBorderSubtle
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Home,
+                        contentDescription = null,
+                        tint = if (isDefaultHomeRoleHeld) DeskSuccessGreen else OnePlusRed,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Launcher Secundario (estilo Taskbar)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = DeskTextPrimary
+                        )
+                        Text(
+                            text = if (isDefaultHomeRoleHeld) {
+                                "ROLE_HOME activo · Tu celular sigue usando tu launcher normal"
+                            } else {
+                                "Método oficial Android Nivel 1 (sin root ni Shizuku)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DeskTextSecondary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    color = if (isDefaultHomeRoleHeld) {
+                        DeskSuccessGreen.copy(alpha = 0.16f)
+                    } else {
+                        DeskSurfaceElevated
+                    },
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = if (isDefaultHomeRoleHeld) "Home activo" else "Opcional",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isDefaultHomeRoleHeld) DeskSuccessGreen else DeskTextSecondary
+                    )
+                }
+            }
+
+            Surface(
+                color = DeskSurfaceElevated,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Así funcionan apps como Taskbar o Smart Dock: activan un puente Home transparente que mantiene tu launcher original de OnePlus en el teléfono, pero autoriza a Android a abrir OnePlusDesk como SECONDARY_HOME en el monitor externo si tu versión de ColorOS 17 permite ventanas externas.",
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DeskTextSecondary
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Habilitar puente de App de inicio",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = DeskTextPrimary
+                    )
+                    Text(
+                        text = "Desactivado por defecto para no alterar tu launcher hasta que quieras probarlo",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DeskTextSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = isBridgeEnabled,
+                    onCheckedChange = onToggleBridge,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = OnePlusRed,
+                        uncheckedThumbColor = DeskTextSecondary,
+                        uncheckedTrackColor = DeskSurfaceElevated
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpenHomeSettings,
+                    enabled = isBridgeEnabled || isDefaultHomeRoleHeld,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    border = BorderStroke(1.dp, if (isBridgeEnabled) OnePlusRed.copy(alpha = 0.65f) else DeskBorderSubtle),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DeskTextPrimary)
+                ) {
+                    Text("App de Inicio", fontSize = 12.sp, maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onOpenDisplaySettings,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    border = BorderStroke(1.dp, DeskBorderSubtle),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DeskTextPrimary)
+                ) {
+                    Text("Ajustes Pantalla", fontSize = 12.sp, maxLines = 1)
                 }
             }
         }

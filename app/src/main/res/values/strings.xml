@@ -2,5 +2,6 @@
 <resources>
     <string name="app_name">OnePlusDesk</string>
     <string name="desktop_activity_label">OnePlusDesk Escritorio</string>
+    <string name="home_bridge_label">OnePlusDesk (Puente Home)</string>
     <string name="notification_service_label">Notificaciones de OnePlusDesk</string>
 </resources>

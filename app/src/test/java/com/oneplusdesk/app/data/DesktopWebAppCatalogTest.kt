@@ -89,4 +89,32 @@ class DesktopWebAppCatalogTest {
         manager.toggleMinimizeFromTaskbar(yt)
         assertFalse(yt.isMinimized)
     }
+
+    @Test
+    fun defaultWebApps_exposeNativeSourcePackagesForRealIcons() {
+        assertTrue(DesktopWebAppCatalog.YOUTUBE.sourcePackageNames.contains("com.google.android.youtube"))
+        assertTrue(DesktopWebAppCatalog.WHATSAPP.sourcePackageNames.contains("com.whatsapp"))
+        assertTrue(DesktopWebAppCatalog.GMAIL.sourcePackageNames.contains("com.google.android.gm"))
+        assertTrue(DesktopWebAppCatalog.SPOTIFY.sourcePackageNames.contains("com.spotify.music"))
+        DesktopWebAppCatalog.DEFAULT_WEB_APPS.forEach { webApp ->
+            assertTrue(
+                "Expected sourcePackageNames for ${webApp.id}",
+                webApp.sourcePackageNames.isNotEmpty()
+            )
+        }
+    }
+
+    @Test
+    fun extractSafeFaviconEndpoint_acceptsPublicHttpsAndRejectsUnsafeTargets() {
+        assertEquals("notion.so", DesktopWebAppCatalog.extractSafeFaviconHost("https://notion.so/workspace"))
+        assertEquals(
+            "https://www.google.com/s2/favicons?domain=www.youtube.com&sz=128",
+            DesktopWebAppCatalog.extractSafeFaviconEndpoint("https://www.youtube.com/watch?v=123")
+        )
+        assertNull(DesktopWebAppCatalog.extractSafeFaviconEndpoint("http://example.com"))
+        assertNull(DesktopWebAppCatalog.extractSafeFaviconEndpoint("https://localhost:8080"))
+        assertNull(DesktopWebAppCatalog.extractSafeFaviconEndpoint("https://192.168.1.1/admin"))
+        assertNull(DesktopWebAppCatalog.extractSafeFaviconEndpoint("https://printer.local"))
+        assertNull(DesktopWebAppCatalog.extractSafeFaviconEndpoint("javascript:alert(1)"))
+    }
 }

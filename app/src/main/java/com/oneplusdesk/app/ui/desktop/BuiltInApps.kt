@@ -11,6 +11,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -89,16 +90,20 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.oneplusdesk.app.R
+import com.oneplusdesk.app.data.AppIconCache
 import com.oneplusdesk.app.data.DesktopWebApp
 import com.oneplusdesk.app.data.DesktopWebAppCatalog
 import com.oneplusdesk.app.display.BuiltInAppKind
@@ -456,10 +461,130 @@ fun DesktopWebApp.icon(): ImageVector = when (id) {
 
 fun FloatingWindow.icon(): ImageVector = webApp?.icon() ?: kind.icon()
 
+fun BuiltInAppKind.sourcePackageNames(): List<String> = when (this) {
+    BuiltInAppKind.BROWSER -> listOf(
+        "com.android.chrome",
+        "com.heytap.browser",
+        "com.coloros.browser",
+        "org.mozilla.firefox",
+        "com.brave.browser",
+        "com.microsoft.emmx"
+    )
+    BuiltInAppKind.NOTES -> listOf(
+        "com.oneplus.note",
+        "com.coloros.note",
+        "com.heytap.note",
+        "com.google.android.keep"
+    )
+    BuiltInAppKind.CALCULATOR -> listOf(
+        "com.oneplus.calculator",
+        "com.coloros.calculator",
+        "com.google.android.calculator"
+    )
+    BuiltInAppKind.FILES -> listOf(
+        "com.oneplus.filemanager",
+        "com.coloros.filemanager",
+        "com.google.android.apps.nbu.files",
+        "com.google.android.documentsui"
+    )
+    BuiltInAppKind.DIAGNOSTICS -> emptyList()
+}
+
+@DrawableRes
+fun DesktopWebApp.fallbackDrawableRes(): Int = when (id) {
+    DesktopWebAppCatalog.YOUTUBE.id -> R.drawable.ic_webapp_youtube
+    DesktopWebAppCatalog.WHATSAPP.id -> R.drawable.ic_webapp_whatsapp
+    DesktopWebAppCatalog.GMAIL.id -> R.drawable.ic_webapp_gmail
+    DesktopWebAppCatalog.DRIVE.id -> R.drawable.ic_webapp_drive
+    DesktopWebAppCatalog.YOUTUBE_MUSIC.id -> R.drawable.ic_webapp_ytmusic
+    DesktopWebAppCatalog.CHATGPT.id -> R.drawable.ic_webapp_chatgpt
+    DesktopWebAppCatalog.TELEGRAM.id -> R.drawable.ic_webapp_telegram
+    DesktopWebAppCatalog.SPOTIFY.id -> R.drawable.ic_webapp_spotify
+    else -> R.drawable.ic_webapp_web
+}
+
+@DrawableRes
+fun BuiltInAppKind.fallbackDrawableRes(): Int = when (this) {
+    BuiltInAppKind.BROWSER -> R.drawable.ic_webapp_web
+    BuiltInAppKind.NOTES -> R.drawable.ic_builtin_notes
+    BuiltInAppKind.CALCULATOR -> R.drawable.ic_builtin_calculator
+    BuiltInAppKind.FILES -> R.drawable.ic_builtin_files
+    BuiltInAppKind.DIAGNOSTICS -> R.drawable.ic_webapp_web
+}
+
+/**
+ * Renders the authentic app icon for a Desktop Web App or Built-In Desktop tool:
+ * 1) Real installed Android app icon via PackageManager (e.g., YouTube, WhatsApp, Chrome, OnePlus Notes).
+ * 2) Real site favicon over HTTPS for custom/uninstalled Web Apps.
+ * 3) Full-color branded vector drawable fallback when offline or uninstalled.
+ */
+@Composable
+fun DesktopAppBadgeIcon(
+    webApp: DesktopWebApp?,
+    builtInKind: BuiltInAppKind?,
+    iconCache: AppIconCache,
+    size: Dp,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val sourcePackages = remember(webApp?.id, builtInKind) {
+        webApp?.sourcePackageNames ?: builtInKind?.sourcePackageNames().orEmpty()
+    }
+    val siteUrl = webApp?.url
+    val cacheKey = webApp?.id ?: builtInKind?.id ?: "default"
+
+    var resolvedBitmap by remember(cacheKey, siteUrl) {
+        mutableStateOf(
+            iconCache.getCachedFirstInstalledIcon(sourcePackages)
+                ?: siteUrl?.let { iconCache.getCachedFavicon(it) }
+        )
+    }
+
+    LaunchedEffect(cacheKey, siteUrl) {
+        if (resolvedBitmap == null) {
+            val nativeIcon = iconCache.loadFirstInstalledIcon(sourcePackages)
+            if (nativeIcon != null) {
+                resolvedBitmap = nativeIcon
+            } else if (!siteUrl.isNullOrBlank()) {
+                val favicon = iconCache.loadFavicon(siteUrl)
+                if (favicon != null) {
+                    resolvedBitmap = favicon
+                }
+            }
+        }
+    }
+
+    val shape = RoundedCornerShape((size.value * 0.24f).coerceIn(4f, 10f).dp)
+    val bitmap = resolvedBitmap
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+        )
+    } else {
+        val fallbackRes = webApp?.fallbackDrawableRes()
+            ?: builtInKind?.fallbackDrawableRes()
+            ?: R.drawable.ic_webapp_web
+        Image(
+            painter = painterResource(id = fallbackRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+        )
+    }
+}
+
 @Composable
 fun FloatingWindowLayer(
     manager: FloatingWindowManager,
     linkedFilesTreeUri: String?,
+    iconCache: AppIconCache,
     modifier: Modifier = Modifier
 ) {
     manager.density = LocalDensity.current.density
@@ -474,13 +599,15 @@ fun FloatingWindowLayer(
                     FloatingWindowFrame(
                         manager = manager,
                         window = window,
-                        linkedFilesTreeUri = linkedFilesTreeUri
+                        linkedFilesTreeUri = linkedFilesTreeUri,
+                        iconCache = iconCache
                     )
                 }
             }
         }
         BuiltInDock(
             manager = manager,
+            iconCache = iconCache,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 10.dp)
@@ -489,7 +616,11 @@ fun FloatingWindowLayer(
 }
 
 @Composable
-private fun BuiltInDock(manager: FloatingWindowManager, modifier: Modifier = Modifier) {
+private fun BuiltInDock(
+    manager: FloatingWindowManager,
+    iconCache: AppIconCache,
+    modifier: Modifier = Modifier
+) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
@@ -501,10 +632,16 @@ private fun BuiltInDock(manager: FloatingWindowManager, modifier: Modifier = Mod
             verticalArrangement = Arrangement.spacedBy(5.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            listOf(DesktopWebAppCatalog.YOUTUBE, DesktopWebAppCatalog.WHATSAPP).forEach { webApp ->
+            listOf(
+                DesktopWebAppCatalog.YOUTUBE,
+                DesktopWebAppCatalog.WHATSAPP,
+                DesktopWebAppCatalog.GMAIL
+            ).forEach { webApp ->
                 val open = manager.windows.any { it.windowKey == "webapp:${webApp.id}" }
                 DockIconTile(
-                    icon = webApp.icon(),
+                    webApp = webApp,
+                    builtInKind = null,
+                    iconCache = iconCache,
                     label = webApp.name,
                     active = open,
                     onClick = { manager.openWebApp(webApp) }
@@ -526,7 +663,9 @@ private fun BuiltInDock(manager: FloatingWindowManager, modifier: Modifier = Mod
             ).forEach { kind ->
                 val open = manager.windows.any { it.windowKey == "builtin:${kind.id}" }
                 DockIconTile(
-                    icon = kind.icon(),
+                    webApp = null,
+                    builtInKind = kind,
+                    iconCache = iconCache,
                     label = kind.label,
                     active = open,
                     onClick = { manager.open(kind) }
@@ -538,25 +677,30 @@ private fun BuiltInDock(manager: FloatingWindowManager, modifier: Modifier = Mod
 
 @Composable
 private fun DockIconTile(
-    icon: ImageVector,
+    webApp: DesktopWebApp?,
+    builtInKind: BuiltInAppKind?,
+    iconCache: AppIconCache,
     label: String,
     active: Boolean,
     onClick: () -> Unit
 ) {
-    Box(
+    Surface(
         modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) OnePlusRed.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f))
+            .size(42.dp)
             .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+        shape = RoundedCornerShape(11.dp),
+        color = if (active) OnePlusRed.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
+        border = if (active) BorderStroke(1.dp, OnePlusRed.copy(alpha = 0.75f)) else null
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (active) OnePlusRed else DeskTextPrimary,
-            modifier = Modifier.size(22.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            DesktopAppBadgeIcon(
+                webApp = webApp,
+                builtInKind = builtInKind,
+                iconCache = iconCache,
+                size = 28.dp,
+                contentDescription = label
+            )
+        }
     }
 }
 
@@ -564,7 +708,8 @@ private fun DockIconTile(
 private fun FloatingWindowFrame(
     manager: FloatingWindowManager,
     window: FloatingWindow,
-    linkedFilesTreeUri: String?
+    linkedFilesTreeUri: String?,
+    iconCache: AppIconCache
 ) {
     val density = LocalDensity.current
     Surface(
@@ -602,13 +747,13 @@ private fun FloatingWindowFrame(
                     }
                     .padding(start = 12.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = window.icon(),
-                    contentDescription = null,
-                    tint = OnePlusRed,
-                    modifier = Modifier.size(18.dp)
+                DesktopAppBadgeIcon(
+                    webApp = window.webApp,
+                    builtInKind = window.kind,
+                    iconCache = iconCache,
+                    size = 20.dp
                 )
                 Text(
                     text = window.title,

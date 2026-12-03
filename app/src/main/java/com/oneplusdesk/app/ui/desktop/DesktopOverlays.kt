@@ -238,13 +238,13 @@ fun StartMenuOverlay(
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = webApp.icon(),
-                                        contentDescription = null,
-                                        tint = OnePlusRed,
-                                        modifier = Modifier.size(16.dp)
+                                    DesktopAppBadgeIcon(
+                                        webApp = webApp,
+                                        builtInKind = null,
+                                        iconCache = iconCache,
+                                        size = 20.dp
                                     )
                                     Text(
                                         text = webApp.name,

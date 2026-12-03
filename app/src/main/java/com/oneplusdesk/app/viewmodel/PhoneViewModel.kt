@@ -15,6 +15,7 @@ import com.oneplusdesk.app.display.LaunchResult
 import com.oneplusdesk.app.display.WindowSizeProfile
 import com.oneplusdesk.app.service.DesktopOverlayService
 import com.oneplusdesk.app.service.NotificationRepository
+import com.oneplusdesk.app.ui.phone.HomeRoleBridge
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -56,6 +57,16 @@ class PhoneViewModel(application: Application) : AndroidViewModel(application) {
     )
     val isOverlayPermissionGranted: StateFlow<Boolean> =
         _isOverlayPermissionGranted.asStateFlow()
+
+    private val _isHomeBridgeEnabled = MutableStateFlow(
+        HomeRoleBridge.isHomeBridgeEnabled(application)
+    )
+    val isHomeBridgeEnabled: StateFlow<Boolean> = _isHomeBridgeEnabled.asStateFlow()
+
+    private val _isDefaultHomeRoleHeld = MutableStateFlow(
+        HomeRoleBridge.isDefaultHomeRoleHeld(application)
+    )
+    val isDefaultHomeRoleHeld: StateFlow<Boolean> = _isDefaultHomeRoleHeld.asStateFlow()
 
     private val _localPresentationCount = MutableStateFlow(0)
 
@@ -120,6 +131,23 @@ class PhoneViewModel(application: Application) : AndroidViewModel(application) {
             NotificationRepository.isNotificationAccessGranted(getApplication())
         _isOverlayPermissionGranted.value =
             Settings.canDrawOverlays(getApplication())
+        _isHomeBridgeEnabled.value =
+            HomeRoleBridge.isHomeBridgeEnabled(getApplication())
+        _isDefaultHomeRoleHeld.value =
+            HomeRoleBridge.isDefaultHomeRoleHeld(getApplication())
+    }
+
+    fun setHomeBridgeEnabled(enabled: Boolean) {
+        HomeRoleBridge.setHomeBridgeEnabled(getApplication(), enabled)
+        _isHomeBridgeEnabled.value = HomeRoleBridge.isHomeBridgeEnabled(getApplication())
+        _isDefaultHomeRoleHeld.value = HomeRoleBridge.isDefaultHomeRoleHeld(getApplication())
+        if (enabled) {
+            _events.tryEmit(
+                "Puente Home activado. Ahora puedes elegir OnePlusDesk en 'App de inicio' sin perder tu launcher de OnePlus."
+            )
+        } else {
+            _events.tryEmit("Puente Home desactivado. Tu teléfono vuelve directamente a su launcher predeterminado.")
+        }
     }
 
     fun setLocalPresentationCount(count: Int) {

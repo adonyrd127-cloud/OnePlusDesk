@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OnePlusDesk Icon Set — Preview</title>
+<style>
+  :root {
+    --bg: #0A0A0E;
+    --surface: #14141A;
+    --surface-2: #1E1E28;
+    --border: rgba(255, 255, 255, 0.12);
+    --text: #F2F2F7;
+    --muted: #A1A1AA;
+    --accent: #EB0028;
+    --light-bg: #F6F7FA;
+    --light-card: #FFFFFF;
+    --light-text: #11131A;
+    --light-border: #E2E5EE;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 40px 24px 72px;
+  }
+  .container { max-width: 1120px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 24px; margin-bottom: 32px;
+  }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .spec-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    font-size: 12px; font-weight: 500; color: var(--text);
+    background: var(--surface-2); border: 1px solid var(--border);
+    padding: 5px 11px; border-radius: 999px;
+  }
+  h2 {
+    font-size: 16px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase;
+    color: var(--muted); margin: 36px 0 16px;
+  }
+  .grid-24 {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .card:hover { border-color: rgba(235, 0, 40, 0.55); transform: translateY(-2px); }
+  .card svg { color: var(--text); }
+  .name { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .grid-48 {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 14px;
+  }
+  .card-48 {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px;
+    padding: 24px 12px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .card-48 svg { width: 48px; height: 48px; color: var(--text); }
+  .contrast-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  }
+  @media (max-width: 760px) { .contrast-row { grid-template-columns: 1fr; } }
+  .panel-dark {
+    background: #0A0A0E; border: 1px solid var(--border); border-radius: 20px; padding: 24px;
+  }
+  .panel-light {
+    background: var(--light-bg); color: var(--light-text);
+    border: 1px solid var(--light-border); border-radius: 20px; padding: 24px;
+  }
+  .panel-title { font-size: 13px; font-weight: 600; margin-bottom: 16px; opacity: 0.78; }
+  .strip { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .chip-dark {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    display: flex; align-items: center; justify-content: center; color: #F2F2F7;
+  }
+  .chip-accent {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: rgba(235, 0, 40, 0.16); border: 1px solid rgba(235, 0, 40, 0.55);
+    display: flex; align-items: center; justify-content: center; color: #FF4D6A;
+  }
+  .chip-light {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--light-card); border: 1px solid var(--light-border);
+    display: flex; align-items: center; justify-content: center; color: #11131A;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>OnePlus<span>Desk</span> Icon Set</h1>
+      <p class="subtitle">Cohesive 16-icon system for external-display desktop chrome &amp; built-in workspace tools.</p>
+    </div>
+    <div class="spec-pills">
+      <span class="pill">Preset: Clean</span>
+      <span class="pill">Grid: 24×24</span>
+      <span class="pill">Stroke: 1.5px</span>
+      <span class="pill">Caps/Joins: Round</span>
+      <span class="pill">Padding: 2px</span>
+      <span class="pill">16 Icons</span>
+    </div>
+  </header>
+
+  <h2>Native 24px Grid (1×)</h2>
+  <div class="grid-24" id="grid24"></div>
+
+  <h2>Detail Inspection (48px / 2×)</h2>
+  <div class="grid-48" id="grid48"></div>
+
+  <h2>Contrast &amp; Surface Verification</h2>
+  <div class="contrast-row">
+    <div class="panel-dark">
+      <div class="panel-title">OnePlus Obsidian Glass (#0A0A0E) + OnePlus Red Accent (#EB0028)</div>
+      <div class="strip" id="stripDark"></div>
+    </div>
+    <div class="panel-light">
+      <div class="panel-title">Light Surface Check (#F6F7FA)</div>
+      <div class="strip" id="stripLight"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICONS = [
+  ["desktop-monitor", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8.5 20.5h7"/><path d="M12 16.5v4"/></svg>`],
+  ["start-grid", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>`],
+  ["browser", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14 14 0 0 1 0 19"/><path d="M12 2.5a14 14 0 0 0 0 19"/></svg>`],
+  ["youtube", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="M10 9l5.5 3-5.5 3V9z"/></svg>`],
+  ["whatsapp", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.5-4.5A8.5 8.5 0 1 1 20.5 11.5z"/><path d="M9.5 9.5c.5 2 2.5 4 4.5 4.5l1.2-1.2 1.8.8v1.4c-3.5.5-7.5-3.5-7-7h1.4l.8 1.8-1.2 1.2"/></svg>`],
+  ["mail", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M3.5 6.5l7.4 5.55a1.8 1.8 0 0 0 2.2 0L20.5 6.5"/></svg>`],
+  ["drive", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6l6 10.5-3 4.5H6l-3-4.5 6-10.5z"/><path d="M9 4.5l6 10.5"/><path d="M6 19.5l6-10.5"/><path d="M9 15h12"/></svg>`],
+  ["music", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M10.8 9.8l3.6 2.2-3.6 2.2v-4.4z"/></svg>`],
+  ["assistant", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>`],
+  ["notes", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3v4h4"/><path d="M8.5 11.5h7"/><path d="M8.5 15.5h5"/></svg>`],
+  ["calculator", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2"/><rect x="7.5" y="5.5" width="9" height="3.5" rx="0.8"/><path d="M8.5 12.5h.01M12 12.5h.01M15.5 12.5h.01"/><path d="M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/><path d="M8.5 18.5h.01M12 18.5h3.5"/></svg>`],
+  ["files", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.2l1.8 2H19a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M3 10.5h18"/></svg>`],
+  ["snap-left", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="M6.5 8h2.5"/><path d="M6.5 12h2.5"/></svg>`],
+  ["snap-right", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><path d="M15 8h2.5"/><path d="M15 12h2.5"/></svg>`],
+  ["mouse-capture", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l13 6.5-5.6 1.9-1.9 5.6L5 4z"/><path d="M14.5 14.5l4.5 4.5"/></svg>`],
+  ["notifications", `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a6 6 0 0 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5"/><path d="M9.8 19.5a2.4 2.4 0 0 0 4.4 0"/></svg>`]
+];
+
+const grid24 = document.getElementById("grid24");
+const grid48 = document.getElementById("grid48");
+const stripDark = document.getElementById("stripDark");
+const stripLight = document.getElementById("stripLight");
+
+ICONS.forEach(([name, svg], idx) => {
+  grid24.insertAdjacentHTML("beforeend", `<div class="card">${svg}<div class="name">${name}</div></div>`);
+  grid48.insertAdjacentHTML("beforeend", `<div class="card-48">${svg}<div class="name">${name}</div></div>`);
+  stripDark.insertAdjacentHTML("beforeend", `<div class="${idx % 4 === 0 ? 'chip-accent' : 'chip-dark'}" title="${name}">${svg}</div>`);
+  stripLight.insertAdjacentHTML("beforeend", `<div class="chip-light" title="${name}">${svg}</div>`);
+});
+</script>
+</body>
+</html>

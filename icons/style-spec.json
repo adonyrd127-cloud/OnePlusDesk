@@ -1,0 +1,31 @@
+{
+  "name": "oneplusdesk-icons",
+  "preset": "clean",
+  "grid": 24,
+  "strokeWidth": 1.5,
+  "strokeLinecap": "round",
+  "strokeLinejoin": "round",
+  "cornerRadius": 2,
+  "padding": 2,
+  "opticalBalance": true,
+  "iconCount": 16,
+  "icons": [
+    "desktop-monitor",
+    "start-grid",
+    "browser",
+    "youtube",
+    "whatsapp",
+    "mail",
+    "drive",
+    "music",
+    "assistant",
+    "notes",
+    "calculator",
+    "files",
+    "snap-left",
+    "snap-right",
+    "mouse-capture",
+    "notifications"
+  ],
+  "generated": "2026-12-03"
+}

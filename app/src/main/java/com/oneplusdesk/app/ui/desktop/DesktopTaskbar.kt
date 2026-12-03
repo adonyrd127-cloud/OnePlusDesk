@@ -178,13 +178,13 @@ fun DesktopTaskbar(
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = win.icon(),
-                                        contentDescription = null,
-                                        tint = if (isActive) OnePlusRed else DeskTextPrimary,
-                                        modifier = Modifier.size(16.dp)
+                                    DesktopAppBadgeIcon(
+                                        webApp = win.webApp,
+                                        builtInKind = win.kind,
+                                        iconCache = iconCache,
+                                        size = 18.dp
                                     )
                                     Text(
                                         text = win.title,
