@@ -54,7 +54,9 @@ data class DeskPreferences(
     val pinnedTaskbarPackages: List<String> = emptyList(),
     val desktopShortcutPackages: List<String> = emptyList(),
     val defaultsSeeded: Boolean = false,
-    val blockedLaunchBehavior: BlockedLaunchBehavior = BlockedLaunchBehavior.PREFER_BUILTIN_APP
+    val blockedLaunchBehavior: BlockedLaunchBehavior = BlockedLaunchBehavior.PREFER_BUILTIN_APP,
+    val customWebApps: List<DesktopWebApp> = emptyList(),
+    val linkedFilesTreeUri: String? = null
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -68,6 +70,8 @@ class PreferencesRepository(private val context: Context) {
         val DESKTOP_SHORTCUTS = stringPreferencesKey("desktop_shortcut_packages")
         val DEFAULTS_SEEDED = booleanPreferencesKey("defaults_seeded")
         val BLOCKED_LAUNCH_BEHAVIOR = stringPreferencesKey("blocked_launch_behavior")
+        val CUSTOM_WEB_APPS = stringPreferencesKey("custom_web_apps")
+        val LINKED_FILES_TREE_URI = stringPreferencesKey("linked_files_tree_uri")
     }
 
     val preferencesFlow: Flow<DeskPreferences> = context.dataStore.data
@@ -91,7 +95,9 @@ class PreferencesRepository(private val context: Context) {
                 defaultsSeeded = prefs[Keys.DEFAULTS_SEEDED] ?: false,
                 blockedLaunchBehavior = prefs[Keys.BLOCKED_LAUNCH_BEHAVIOR]
                     ?.let { BlockedLaunchBehavior.fromId(it) }
-                    ?: BlockedLaunchBehavior.PREFER_BUILTIN_APP
+                    ?: BlockedLaunchBehavior.PREFER_BUILTIN_APP,
+                customWebApps = DesktopWebAppCatalog.decodeCustomList(prefs[Keys.CUSTOM_WEB_APPS]),
+                linkedFilesTreeUri = prefs[Keys.LINKED_FILES_TREE_URI]?.takeIf { it.isNotBlank() }
             )
         }
 
@@ -127,6 +133,34 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setCustomWallpaperUri(uri: String) {
         context.dataStore.edit { prefs ->
             prefs[Keys.CUSTOM_WALLPAPER_URI] = uri
+        }
+    }
+
+    suspend fun addCustomWebApp(webApp: DesktopWebApp) {
+        context.dataStore.edit { prefs ->
+            val current = DesktopWebAppCatalog.decodeCustomList(prefs[Keys.CUSTOM_WEB_APPS]).toMutableList()
+            current.removeAll { it.url.equals(webApp.url, ignoreCase = true) || it.id == webApp.id }
+            current.add(webApp.copy(isCustom = true))
+            prefs[Keys.CUSTOM_WEB_APPS] = DesktopWebAppCatalog.encodeCustomList(current)
+        }
+    }
+
+    suspend fun removeCustomWebApp(id: String) {
+        context.dataStore.edit { prefs ->
+            val current = DesktopWebAppCatalog.decodeCustomList(prefs[Keys.CUSTOM_WEB_APPS]).toMutableList()
+            if (current.removeAll { it.id == id }) {
+                prefs[Keys.CUSTOM_WEB_APPS] = DesktopWebAppCatalog.encodeCustomList(current)
+            }
+        }
+    }
+
+    suspend fun setLinkedFilesTreeUri(uri: String?) {
+        context.dataStore.edit { prefs ->
+            if (uri.isNullOrBlank()) {
+                prefs.remove(Keys.LINKED_FILES_TREE_URI)
+            } else {
+                prefs[Keys.LINKED_FILES_TREE_URI] = uri
+            }
         }
     }
 

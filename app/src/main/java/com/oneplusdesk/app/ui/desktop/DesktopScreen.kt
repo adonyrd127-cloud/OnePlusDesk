@@ -81,13 +81,20 @@ fun DesktopScreen(
     var activeContextMenu by remember { mutableStateOf<DesktopContextMenuState?>(null) }
     val windowManager = remember { FloatingWindowManager() }
 
-    // Register this desktop as the host for built-in apps (browser, notes, calculator, files).
+    // Register this desktop as the host for built-in apps & Desktop Web Apps.
     DisposableEffect(viewModel, windowManager) {
-        val handler: (BuiltInAppKind) -> Boolean = { kind -> windowManager.open(kind) }
-        viewModel.builtInAppHandler = handler
+        val builtInHandler: (BuiltInAppKind) -> Boolean = { kind -> windowManager.open(kind) }
+        val webHandler: (com.oneplusdesk.app.data.DesktopWebApp) -> Boolean = { app ->
+            windowManager.openWebApp(app)
+        }
+        viewModel.builtInAppHandler = builtInHandler
+        viewModel.webAppHandler = webHandler
         onDispose {
-            if (viewModel.builtInAppHandler === handler) {
+            if (viewModel.builtInAppHandler === builtInHandler) {
                 viewModel.builtInAppHandler = null
+            }
+            if (viewModel.webAppHandler === webHandler) {
+                viewModel.webAppHandler = null
             }
         }
     }
@@ -161,7 +168,10 @@ fun DesktopScreen(
                     }
                 }
 
-                FloatingWindowLayer(manager = windowManager)
+                FloatingWindowLayer(
+                    manager = windowManager,
+                    linkedFilesTreeUri = state.linkedFilesTreeUri
+                )
 
                 if (state.activeOverlay != DesktopOverlay.NONE) {
                     Box(
@@ -186,6 +196,7 @@ fun DesktopScreen(
                     StartMenuOverlay(
                         searchQuery = state.searchQuery,
                         filteredApps = state.filteredApps,
+                        webApps = state.webApps,
                         pinnedPackageSet = state.pinnedPackageSet,
                         desktopShortcutPackageSet = state.desktopShortcutPackageSet,
                         defaultWindowProfile = state.defaultWindowProfile,
@@ -196,6 +207,7 @@ fun DesktopScreen(
                         onLaunchApp = { pkg, profile ->
                             viewModel.launchApp(pkg, profile, callerContext = callerContext)
                         },
+                        onOpenWebApp = viewModel::openWebApp,
                         onOpenAppContextMenu = { app, isPinned, isOnDesktop ->
                             activeContextMenu = DesktopContextMenuState.AppTarget(
                                 app = app,
@@ -469,6 +481,7 @@ fun DesktopScreen(
 
             DesktopTaskbar(
                 pinnedApps = state.pinnedTaskbarApps,
+                openWindows = windowManager.windows,
                 desktopShortcutPackageSet = state.desktopShortcutPackageSet,
                 notificationCount = state.notifications.size,
                 systemStatus = state.systemStatus,
@@ -496,7 +509,9 @@ fun DesktopScreen(
                         isPinnedToTaskbar = isPinned,
                         isOnDesktop = isOnDesktop
                     )
-                }
+                },
+                onToggleWindow = windowManager::toggleMinimizeFromTaskbar,
+                onCloseWindow = windowManager::close
             )
         }
 

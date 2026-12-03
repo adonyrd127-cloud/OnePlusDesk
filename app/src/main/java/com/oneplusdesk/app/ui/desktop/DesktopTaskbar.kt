@@ -70,6 +70,7 @@ import java.util.Locale
 @Composable
 fun DesktopTaskbar(
     pinnedApps: List<AppInfo>,
+    openWindows: List<FloatingWindow> = emptyList(),
     desktopShortcutPackageSet: Set<String>,
     notificationCount: Int,
     systemStatus: SystemStatus,
@@ -81,6 +82,8 @@ fun DesktopTaskbar(
     onToggleVolume: () -> Unit,
     onLaunchApp: (String, WindowSizeProfile?) -> Unit,
     onOpenAppContextMenu: (AppInfo, Boolean, Boolean) -> Unit,
+    onToggleWindow: (FloatingWindow) -> Unit = {},
+    onCloseWindow: (FloatingWindow) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -145,6 +148,53 @@ fun DesktopTaskbar(
                             onLaunchDefault = { onLaunchApp(app.packageName, null) },
                             onOpenContextMenu = { onOpenAppContextMenu(app, true, isOnDesktop) }
                         )
+                    }
+
+                    if (openWindows.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .width(1.dp)
+                                .height(22.dp)
+                                .background(DeskBorderSubtle)
+                        )
+                        val activeTop = openWindows.lastOrNull { !it.isMinimized }
+                        openWindows.forEach { win ->
+                            val isActive = win === activeTop
+                            Surface(
+                                color = when {
+                                    isActive -> OnePlusRed.copy(alpha = 0.24f)
+                                    win.isMinimized -> Color.White.copy(alpha = 0.04f)
+                                    else -> Color.White.copy(alpha = 0.10f)
+                                },
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .desktopPointerActions(
+                                        onClick = { onToggleWindow(win) },
+                                        onContextMenu = { onCloseWindow(win) }
+                                    )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = win.icon(),
+                                        contentDescription = null,
+                                        tint = if (isActive) OnePlusRed else DeskTextPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = win.title,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (win.isMinimized) DeskTextSecondary else DeskTextPrimary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

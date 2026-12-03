@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.oneplusdesk.app.OnePlusDeskApp
 import com.oneplusdesk.app.data.BlockedLaunchBehavior
 import com.oneplusdesk.app.data.DeskPreferences
+import com.oneplusdesk.app.data.DesktopWebAppCatalog
 import com.oneplusdesk.app.data.WallpaperPreset
 import com.oneplusdesk.app.display.ExternalDisplayInfo
 import com.oneplusdesk.app.display.LaunchResult
@@ -229,6 +230,36 @@ class PhoneViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             preferencesRepository.setCustomWallpaperUri(uriString)
             _events.tryEmit("Fondo de pantalla personalizado guardado.")
+        }
+    }
+
+    fun addCustomWebApp(name: String, rawUrl: String): Boolean {
+        val sanitized = DesktopWebAppCatalog.sanitizeCustomWebApp(name, rawUrl)
+        if (sanitized == null) {
+            _events.tryEmit("URL o nombre no válidos. Usa un dominio como notion.so o https://...")
+            return false
+        }
+        viewModelScope.launch {
+            preferencesRepository.addCustomWebApp(sanitized)
+            _events.tryEmit("Web App «${sanitized.name}» añadida al escritorio.")
+        }
+        return true
+    }
+
+    fun removeCustomWebApp(id: String) {
+        viewModelScope.launch {
+            preferencesRepository.removeCustomWebApp(id)
+        }
+    }
+
+    fun setLinkedFilesTreeUri(uriString: String?) {
+        viewModelScope.launch {
+            preferencesRepository.setLinkedFilesTreeUri(uriString)
+            if (uriString != null) {
+                _events.tryEmit("Carpeta vinculada al explorador de archivos del escritorio.")
+            } else {
+                _events.tryEmit("Carpeta desvinculada.")
+            }
         }
     }
 }

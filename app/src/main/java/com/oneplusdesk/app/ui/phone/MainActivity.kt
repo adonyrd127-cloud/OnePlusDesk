@@ -46,6 +46,22 @@ class MainActivity : ComponentActivity() {
     private var pendingPointerCaptureRequest: Boolean = false
     private val mouseInterpreter = CapturedMouseInterpreter(sensitivity = MOUSE_SENSITIVITY)
 
+    private val pickFilesFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Provider may not support persistable grants
+            }
+            phoneViewModel.setLinkedFilesTreeUri(uri.toString())
+        }
+    }
+
     private val pickWallpaperLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -146,6 +162,9 @@ class MainActivity : ComponentActivity() {
                         onOpenNotificationAccess = ::openNotificationListenerSettings,
                         onPickGalleryWallpaper = {
                             pickWallpaperLauncher.launch(arrayOf("image/*"))
+                        },
+                        onPickFilesFolder = {
+                            pickFilesFolderLauncher.launch(null)
                         }
                     )
                 }

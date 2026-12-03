@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.oneplusdesk.app.OnePlusDeskApp
 import com.oneplusdesk.app.data.AppInfo
 import com.oneplusdesk.app.data.BlockedLaunchBehavior
+import com.oneplusdesk.app.data.DesktopWebApp
+import com.oneplusdesk.app.data.DesktopWebAppCatalog
 import com.oneplusdesk.app.data.WallpaperPreset
 import com.oneplusdesk.app.data.WallpaperSelection
 import com.oneplusdesk.app.display.BlockedLaunchAction
@@ -73,6 +75,8 @@ data class DesktopUiState(
     val wallpaper: WallpaperSelection = WallpaperSelection(),
     val defaultWindowProfile: WindowSizeProfile = WindowSizeProfile.CENTERED,
     val blockedLaunchBehavior: BlockedLaunchBehavior = BlockedLaunchBehavior.PREFER_BUILTIN_APP,
+    val webApps: List<DesktopWebApp> = DesktopWebAppCatalog.DEFAULT_WEB_APPS,
+    val linkedFilesTreeUri: String? = null,
     val notifications: List<DesktopNotificationItem> = emptyList(),
     val isNotificationAccessGranted: Boolean = false,
     val systemStatus: SystemStatus = SystemStatus(),
@@ -106,6 +110,7 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     private val _builtInAppRequests = MutableSharedFlow<BuiltInAppKind>(extraBufferCapacity = 8)
     val builtInAppRequests: SharedFlow<BuiltInAppKind> = _builtInAppRequests.asSharedFlow()
     var builtInAppHandler: ((BuiltInAppKind) -> Boolean)? = null
+    var webAppHandler: ((DesktopWebApp) -> Boolean)? = null
 
     private val focusCoordinator = OverlayFocusCoordinator()
     private val _hasFocusTokens = MutableStateFlow(false)
@@ -154,6 +159,8 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
             wallpaper = prefs.wallpaper,
             defaultWindowProfile = prefs.defaultWindowProfile,
             blockedLaunchBehavior = prefs.blockedLaunchBehavior,
+            webApps = DesktopWebAppCatalog.DEFAULT_WEB_APPS + prefs.customWebApps,
+            linkedFilesTreeUri = prefs.linkedFilesTreeUri,
             externalDisplay = extDisplay
         )
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
@@ -187,6 +194,8 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
             wallpaper = core.wallpaper,
             defaultWindowProfile = core.defaultWindowProfile,
             blockedLaunchBehavior = core.blockedLaunchBehavior,
+            webApps = core.webApps,
+            linkedFilesTreeUri = core.linkedFilesTreeUri,
             notifications = sys.notifications,
             isNotificationAccessGranted = sys.accessGranted,
             systemStatus = sys.systemStatus,
@@ -435,6 +444,15 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun openWebApp(webApp: DesktopWebApp) {
+        closeOverlays()
+        if (webAppHandler?.invoke(webApp) == true) {
+            clearBanner()
+        } else {
+            showBanner("Web App \"${webApp.name}\" lista en el monitor.")
+        }
+    }
+
     fun hasBuiltInAppHost(): Boolean = builtInAppHandler != null
 
     fun openBuiltInApp(kind: BuiltInAppKind) {
@@ -504,7 +522,16 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
                             return
                         }
 
-                        is BlockedLaunchAction.ShowBanner -> Unit
+                        is BlockedLaunchAction.ShowBanner -> {
+                            if (uiState.value.blockedLaunchBehavior == BlockedLaunchBehavior.PREFER_BUILTIN_APP) {
+                                val mappedWebApp = DesktopWebAppCatalog.resolveForPackage(result.failedPackageName)
+                                if (mappedWebApp != null && webAppHandler?.invoke(mappedWebApp) == true) {
+                                    closeOverlays()
+                                    showBanner("Abierto ${mappedWebApp.name} en ventana de escritorio.")
+                                    return
+                                }
+                            }
+                        }
                     }
                 }
                 showFeedbackBanner(
@@ -642,6 +669,8 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
         val wallpaper: WallpaperSelection,
         val defaultWindowProfile: WindowSizeProfile,
         val blockedLaunchBehavior: BlockedLaunchBehavior,
+        val webApps: List<DesktopWebApp>,
+        val linkedFilesTreeUri: String?,
         val externalDisplay: ExternalDisplayInfo?
     )
 

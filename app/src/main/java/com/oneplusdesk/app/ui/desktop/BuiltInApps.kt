@@ -2,11 +2,17 @@ package com.oneplusdesk.app.ui.desktop
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,27 +28,45 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CropSquare
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FilterNone
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Mail
+import androidx.compose.material.icons.rounded.Minimize
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,11 +78,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -71,6 +99,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.oneplusdesk.app.data.DesktopWebApp
+import com.oneplusdesk.app.data.DesktopWebAppCatalog
 import com.oneplusdesk.app.display.BuiltInAppKind
 import com.oneplusdesk.app.ui.theme.DeskBorderHighlight
 import com.oneplusdesk.app.ui.theme.DeskBorderSubtle
@@ -79,9 +109,14 @@ import com.oneplusdesk.app.ui.theme.DeskSurfaceElevated
 import com.oneplusdesk.app.ui.theme.DeskTextPrimary
 import com.oneplusdesk.app.ui.theme.DeskTextSecondary
 import com.oneplusdesk.app.ui.theme.OnePlusRed
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private const val DESKTOP_CHROME_UA =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 /**
  * Normalizes whatever the user typed in the browser bar into a safe https URL or a search query.
@@ -205,15 +240,29 @@ class CalculatorModel {
     }
 }
 
+enum class WindowSnapState {
+    NORMAL,
+    MAXIMIZED,
+    LEFT_HALF,
+    RIGHT_HALF
+}
+
 @Stable
 class FloatingWindow(
     val id: Int,
+    val windowKey: String,
+    val title: String,
     val kind: BuiltInAppKind,
+    val webApp: DesktopWebApp? = null,
     offset: IntOffset,
     size: IntSize
 ) {
     var offset by mutableStateOf(offset)
     var size by mutableStateOf(size)
+    var isMinimized by mutableStateOf(false)
+    var snapState by mutableStateOf(WindowSnapState.NORMAL)
+    internal var restoreOffset: IntOffset = offset
+    internal var restoreSize: IntSize = size
 }
 
 @Stable
@@ -225,30 +274,136 @@ class FloatingWindowManager {
 
     fun open(kind: BuiltInAppKind): Boolean {
         if (kind == BuiltInAppKind.DIAGNOSTICS) return false
-        windows.firstOrNull { it.kind == kind }?.let {
+        val key = "builtin:${kind.id}"
+        windows.firstOrNull { it.windowKey == key }?.let {
+            it.isMinimized = false
             bringToFront(it)
             return true
         }
         val (wDp, hDp) = when (kind) {
-            BuiltInAppKind.BROWSER -> 880 to 600
+            BuiltInAppKind.BROWSER -> 920 to 620
             BuiltInAppKind.CALCULATOR -> 320 to 460
-            BuiltInAppKind.NOTES -> 460 to 420
-            BuiltInAppKind.FILES -> 560 to 420
+            BuiltInAppKind.NOTES -> 480 to 440
+            BuiltInAppKind.FILES -> 620 to 460
             BuiltInAppKind.DIAGNOSTICS -> 400 to 300
         }
-        val width = (wDp * density).roundToInt().coerceAtMost(bounds.width)
-        val height = (hDp * density).roundToInt().coerceAtMost(bounds.height)
-        val step = ((windows.size % 6) * 34 * density).roundToInt()
-        val x = (((bounds.width - width) / 2) + step - (60 * density).roundToInt()).coerceAtLeast(0)
-        val y = (((bounds.height - height) / 2) + step - (40 * density).roundToInt()).coerceAtLeast(0)
-        windows.add(FloatingWindow(nextId++, kind, IntOffset(x, y), IntSize(width, height)))
+        addWindow(
+            windowKey = key,
+            title = kind.label,
+            kind = kind,
+            webApp = null,
+            wDp = wDp,
+            hDp = hDp
+        )
         return true
     }
 
+    fun openWebApp(webApp: DesktopWebApp): Boolean {
+        val key = "webapp:${webApp.id}"
+        windows.firstOrNull { it.windowKey == key }?.let {
+            it.isMinimized = false
+            bringToFront(it)
+            return true
+        }
+        addWindow(
+            windowKey = key,
+            title = webApp.name,
+            kind = BuiltInAppKind.BROWSER,
+            webApp = webApp,
+            wDp = 960,
+            hDp = 640
+        )
+        return true
+    }
+
+    private fun addWindow(
+        windowKey: String,
+        title: String,
+        kind: BuiltInAppKind,
+        webApp: DesktopWebApp?,
+        wDp: Int,
+        hDp: Int
+    ) {
+        val width = (wDp * density).roundToInt().coerceAtMost(bounds.width)
+        val height = (hDp * density).roundToInt().coerceAtMost(bounds.height)
+        val step = ((windows.size % 6) * 34 * density).roundToInt()
+        val x = (((bounds.width - width) / 2) + step - (60 * density).roundToInt())
+            .coerceIn(0, (bounds.width - width).coerceAtLeast(0))
+        val y = (((bounds.height - height) / 2) + step - (40 * density).roundToInt())
+            .coerceIn(0, (bounds.height - height).coerceAtLeast(0))
+        windows.add(
+            FloatingWindow(
+                id = nextId++,
+                windowKey = windowKey,
+                title = title,
+                kind = kind,
+                webApp = webApp,
+                offset = IntOffset(x, y),
+                size = IntSize(width, height)
+            )
+        )
+    }
+
     fun bringToFront(window: FloatingWindow) {
+        window.isMinimized = false
         if (windows.lastOrNull() !== window && windows.remove(window)) {
             windows.add(window)
         }
+    }
+
+    fun toggleMinimizeFromTaskbar(window: FloatingWindow) {
+        if (window.isMinimized) {
+            bringToFront(window)
+        } else if (windows.lastOrNull { !it.isMinimized } === window) {
+            window.isMinimized = true
+        } else {
+            bringToFront(window)
+        }
+    }
+
+    fun minimize(window: FloatingWindow) {
+        window.isMinimized = true
+    }
+
+    fun toggleMaximize(window: FloatingWindow) {
+        if (window.snapState == WindowSnapState.MAXIMIZED) {
+            window.offset = window.restoreOffset
+            window.size = window.restoreSize
+            window.snapState = WindowSnapState.NORMAL
+        } else {
+            if (window.snapState == WindowSnapState.NORMAL) {
+                window.restoreOffset = window.offset
+                window.restoreSize = window.size
+            }
+            window.offset = IntOffset.Zero
+            window.size = bounds
+            window.snapState = WindowSnapState.MAXIMIZED
+        }
+        bringToFront(window)
+    }
+
+    fun snapLeft(window: FloatingWindow) {
+        if (window.snapState == WindowSnapState.NORMAL) {
+            window.restoreOffset = window.offset
+            window.restoreSize = window.size
+        }
+        val halfW = (bounds.width / 2).coerceAtLeast(300)
+        window.offset = IntOffset.Zero
+        window.size = IntSize(halfW, bounds.height)
+        window.snapState = WindowSnapState.LEFT_HALF
+        bringToFront(window)
+    }
+
+    fun snapRight(window: FloatingWindow) {
+        if (window.snapState == WindowSnapState.NORMAL) {
+            window.restoreOffset = window.offset
+            window.restoreSize = window.size
+        }
+        val halfW = (bounds.width / 2).coerceAtLeast(300)
+        window.offset = IntOffset(bounds.width - halfW, 0)
+        window.size = IntSize(halfW, bounds.height)
+        window.snapState = WindowSnapState.RIGHT_HALF
+        bringToFront(window)
     }
 
     fun close(window: FloatingWindow) {
@@ -256,6 +411,10 @@ class FloatingWindowManager {
     }
 
     fun move(window: FloatingWindow, dx: Int, dy: Int) {
+        if (window.snapState != WindowSnapState.NORMAL) {
+            window.size = window.restoreSize
+            window.snapState = WindowSnapState.NORMAL
+        }
         val grab = (140 * density).roundToInt()
         val titleBar = (38 * density).roundToInt()
         val x = (window.offset.x + dx).coerceIn(-(window.size.width - grab), bounds.width - grab)
@@ -264,6 +423,7 @@ class FloatingWindowManager {
     }
 
     fun resize(window: FloatingWindow, dx: Int, dy: Int) {
+        window.snapState = WindowSnapState.NORMAL
         val minW = (300 * density).roundToInt()
         val minH = (220 * density).roundToInt()
         val maxW = (bounds.width - window.offset.x).coerceAtLeast(minW)
@@ -272,10 +432,11 @@ class FloatingWindowManager {
             (window.size.width + dx).coerceIn(minW, maxW),
             (window.size.height + dy).coerceIn(minH, maxH)
         )
+        window.restoreSize = window.size
     }
 }
 
-private fun BuiltInAppKind.icon(): ImageVector = when (this) {
+fun BuiltInAppKind.icon(): ImageVector = when (this) {
     BuiltInAppKind.BROWSER -> Icons.Rounded.Language
     BuiltInAppKind.NOTES -> Icons.Rounded.EditNote
     BuiltInAppKind.CALCULATOR -> Icons.Rounded.Calculate
@@ -283,9 +444,22 @@ private fun BuiltInAppKind.icon(): ImageVector = when (this) {
     BuiltInAppKind.DIAGNOSTICS -> Icons.Rounded.Description
 }
 
+fun DesktopWebApp.icon(): ImageVector = when (id) {
+    DesktopWebAppCatalog.YOUTUBE.id -> Icons.Rounded.PlayCircle
+    DesktopWebAppCatalog.WHATSAPP.id, DesktopWebAppCatalog.TELEGRAM.id -> Icons.AutoMirrored.Rounded.Chat
+    DesktopWebAppCatalog.GMAIL.id, DesktopWebAppCatalog.OUTLOOK.id -> Icons.Rounded.Mail
+    DesktopWebAppCatalog.DRIVE.id -> Icons.Rounded.Folder
+    DesktopWebAppCatalog.YOUTUBE_MUSIC.id, DesktopWebAppCatalog.SPOTIFY.id -> Icons.Rounded.MusicNote
+    DesktopWebAppCatalog.CHATGPT.id -> Icons.Rounded.SmartToy
+    else -> Icons.Rounded.Public
+}
+
+fun FloatingWindow.icon(): ImageVector = webApp?.icon() ?: kind.icon()
+
 @Composable
 fun FloatingWindowLayer(
     manager: FloatingWindowManager,
+    linkedFilesTreeUri: String?,
     modifier: Modifier = Modifier
 ) {
     manager.density = LocalDensity.current.density
@@ -295,7 +469,15 @@ fun FloatingWindowLayer(
             .onSizeChanged { manager.bounds = it }
     ) {
         manager.windows.forEach { window ->
-            key(window.id) { FloatingWindowFrame(manager, window) }
+            key(window.id) {
+                if (!window.isMinimized) {
+                    FloatingWindowFrame(
+                        manager = manager,
+                        window = window,
+                        linkedFilesTreeUri = linkedFilesTreeUri
+                    )
+                }
+            }
         }
         BuiltInDock(
             manager = manager,
@@ -308,12 +490,6 @@ fun FloatingWindowLayer(
 
 @Composable
 private fun BuiltInDock(manager: FloatingWindowManager, modifier: Modifier = Modifier) {
-    val kinds = listOf(
-        BuiltInAppKind.BROWSER,
-        BuiltInAppKind.NOTES,
-        BuiltInAppKind.CALCULATOR,
-        BuiltInAppKind.FILES
-    )
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
@@ -322,33 +498,74 @@ private fun BuiltInDock(manager: FloatingWindowManager, modifier: Modifier = Mod
     ) {
         Column(
             modifier = Modifier.padding(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            kinds.forEach { kind ->
-                val open = manager.windows.any { it.kind == kind }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (open) OnePlusRed.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f))
-                        .clickable { manager.open(kind) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = kind.icon(),
-                        contentDescription = kind.label,
-                        tint = if (open) OnePlusRed else DeskTextPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+            listOf(DesktopWebAppCatalog.YOUTUBE, DesktopWebAppCatalog.WHATSAPP).forEach { webApp ->
+                val open = manager.windows.any { it.windowKey == "webapp:${webApp.id}" }
+                DockIconTile(
+                    icon = webApp.icon(),
+                    label = webApp.name,
+                    active = open,
+                    onClick = { manager.openWebApp(webApp) }
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(24.dp)
+                    .height(1.dp)
+                    .background(DeskBorderSubtle)
+            )
+
+            listOf(
+                BuiltInAppKind.BROWSER,
+                BuiltInAppKind.NOTES,
+                BuiltInAppKind.CALCULATOR,
+                BuiltInAppKind.FILES
+            ).forEach { kind ->
+                val open = manager.windows.any { it.windowKey == "builtin:${kind.id}" }
+                DockIconTile(
+                    icon = kind.icon(),
+                    label = kind.label,
+                    active = open,
+                    onClick = { manager.open(kind) }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun FloatingWindowFrame(manager: FloatingWindowManager, window: FloatingWindow) {
+private fun DockIconTile(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) OnePlusRed.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.06f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) OnePlusRed else DeskTextPrimary,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+private fun FloatingWindowFrame(
+    manager: FloatingWindowManager,
+    window: FloatingWindow,
+    linkedFilesTreeUri: String?
+) {
     val density = LocalDensity.current
     Surface(
         modifier = Modifier
@@ -365,12 +582,13 @@ private fun FloatingWindowFrame(manager: FloatingWindowManager, window: Floating
                     }
                 }
             },
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(if (window.snapState == WindowSnapState.MAXIMIZED) 0.dp else 12.dp),
         color = DeskGlassSurface,
         border = BorderStroke(1.dp, DeskBorderHighlight),
         shadowElevation = 18.dp
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            // Window Title Bar with drag + snap left/right + minimize + maximize + close
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -384,16 +602,16 @@ private fun FloatingWindowFrame(manager: FloatingWindowManager, window: Floating
                     }
                     .padding(start = 12.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
-                    imageVector = window.kind.icon(),
+                    imageVector = window.icon(),
                     contentDescription = null,
                     tint = OnePlusRed,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = window.kind.label,
+                    text = window.title,
                     style = MaterialTheme.typography.labelMedium,
                     color = DeskTextPrimary,
                     fontWeight = FontWeight.SemiBold,
@@ -401,55 +619,137 @@ private fun FloatingWindowFrame(manager: FloatingWindowManager, window: Floating
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { manager.close(window) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Cerrar ventana",
-                        tint = DeskTextSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+
+                // Snap Left half
+                WindowTitleTextButton(
+                    text = "◧",
+                    active = window.snapState == WindowSnapState.LEFT_HALF,
+                    onClick = { manager.snapLeft(window) }
+                )
+                // Snap Right half
+                WindowTitleTextButton(
+                    text = "◨",
+                    active = window.snapState == WindowSnapState.RIGHT_HALF,
+                    onClick = { manager.snapRight(window) }
+                )
+                // Minimize to taskbar
+                WindowTitleIconButton(
+                    icon = Icons.Rounded.Minimize,
+                    contentDescription = "Minimizar",
+                    onClick = { manager.minimize(window) }
+                )
+                // Maximize / Restore
+                WindowTitleIconButton(
+                    icon = if (window.snapState == WindowSnapState.MAXIMIZED) {
+                        Icons.Rounded.FilterNone
+                    } else {
+                        Icons.Rounded.CropSquare
+                    },
+                    contentDescription = "Maximizar o restaurar",
+                    onClick = { manager.toggleMaximize(window) }
+                )
+                // Close
+                WindowTitleIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = "Cerrar ventana",
+                    tint = OnePlusRed,
+                    onClick = { manager.close(window) }
+                )
             }
 
-            Box(modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()) {
-                when (window.kind) {
-                    BuiltInAppKind.BROWSER -> BrowserContent()
-                    BuiltInAppKind.NOTES -> NotesContent()
-                    BuiltInAppKind.CALCULATOR -> CalculatorContent()
-                    BuiltInAppKind.FILES -> FilesContent()
-                    BuiltInAppKind.DIAGNOSTICS -> Unit
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(26.dp)
-                        .pointerInput(window.id) {
-                            detectDragGestures { change, drag ->
-                                change.consume()
-                                manager.resize(window, drag.x.roundToInt(), drag.y.roundToInt())
-                            }
-                        },
-                    contentAlignment = Alignment.BottomEnd
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.OpenInFull,
-                        contentDescription = "Redimensionar",
-                        tint = DeskTextSecondary.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .padding(4.dp)
-                            .size(12.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                when {
+                    window.webApp != null -> BrowserContent(
+                        initialUrl = window.webApp.url,
+                        initialDesktopMode = window.webApp.useDesktopUserAgent,
+                        showBookmarksBar = false
                     )
+                    window.kind == BuiltInAppKind.BROWSER -> BrowserContent(
+                        initialUrl = "https://www.google.com",
+                        initialDesktopMode = true,
+                        showBookmarksBar = true
+                    )
+                    window.kind == BuiltInAppKind.NOTES -> NotesContent()
+                    window.kind == BuiltInAppKind.CALCULATOR -> CalculatorContent()
+                    window.kind == BuiltInAppKind.FILES -> FilesContent(linkedFilesTreeUri)
+                    else -> Unit
+                }
+
+                if (window.snapState != WindowSnapState.MAXIMIZED) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(26.dp)
+                            .pointerInput(window.id) {
+                                detectDragGestures { change, drag ->
+                                    change.consume()
+                                    manager.resize(window, drag.x.roundToInt(), drag.y.roundToInt())
+                                }
+                            },
+                        contentAlignment = Alignment.BottomEnd
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInFull,
+                            contentDescription = "Redimensionar",
+                            tint = DeskTextSecondary.copy(alpha = 0.6f),
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .size(12.dp)
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WindowTitleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color = DeskTextSecondary,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+@Composable
+private fun WindowTitleTextButton(
+    text: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (active) OnePlusRed.copy(alpha = 0.25f) else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (active) OnePlusRed else DeskTextSecondary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -550,8 +850,13 @@ private fun NotesContent() {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun BrowserContent() {
-    var urlField by remember { mutableStateOf("https://www.google.com") }
+private fun BrowserContent(
+    initialUrl: String,
+    initialDesktopMode: Boolean,
+    showBookmarksBar: Boolean
+) {
+    var urlField by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var desktopMode by remember(initialUrl) { mutableStateOf(initialDesktopMode) }
     var webView by remember { mutableStateOf<WebView?>(null) }
 
     fun go(raw: String) {
@@ -560,29 +865,36 @@ private fun BrowserContent() {
         webView?.loadUrl(target)
     }
 
+    fun applyUserAgentAndReload(wv: WebView, desktop: Boolean) {
+        wv.settings.userAgentString = if (desktop) DESKTOP_CHROME_UA else null
+        wv.settings.useWideViewPort = desktop
+        wv.settings.loadWithOverviewMode = desktop
+        wv.reload()
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .clickable { webView?.takeIf { it.canGoBack() }?.goBack() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Atrás",
-                    tint = DeskTextPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            BrowserNavButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Atrás",
+                onClick = { webView?.takeIf { it.canGoBack() }?.goBack() }
+            )
+            BrowserNavButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = "Adelante",
+                onClick = { webView?.takeIf { it.canGoForward() }?.goForward() }
+            )
+            BrowserNavButton(
+                icon = Icons.Rounded.Refresh,
+                contentDescription = "Recargar",
+                onClick = { webView?.reload() }
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -607,6 +919,36 @@ private fun BrowserContent() {
                 modifier = Modifier
                     .height(32.dp)
                     .clip(RoundedCornerShape(8.dp))
+                    .background(if (desktopMode) OnePlusRed.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
+                    .clickable {
+                        desktopMode = !desktopMode
+                        webView?.let { applyUserAgentAndReload(it, desktopMode) }
+                    }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = if (desktopMode) Icons.Rounded.DesktopWindows else Icons.Rounded.Smartphone,
+                        contentDescription = "Modo PC o móvil",
+                        tint = if (desktopMode) OnePlusRed else DeskTextSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = if (desktopMode) "PC" else "Móvil",
+                        color = if (desktopMode) OnePlusRed else DeskTextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(OnePlusRed)
                     .clickable { go(urlField) }
                     .padding(horizontal = 12.dp),
@@ -615,36 +957,52 @@ private fun BrowserContent() {
                 Text("Ir", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            listOf(
-                "Google" to "https://www.google.com",
-                "YouTube" to "https://www.youtube.com",
-                "Wikipedia" to "https://es.wikipedia.org",
-                "Gmail" to "https://mail.google.com"
-            ).forEach { (label, link) ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .clickable { go(link) }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(label, color = DeskTextSecondary, fontSize = 12.sp)
+
+        if (showBookmarksBar) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(
+                    "Google" to "https://www.google.com",
+                    "YouTube" to "https://www.youtube.com",
+                    "WhatsApp" to "https://web.whatsapp.com",
+                    "Gmail" to "https://mail.google.com",
+                    "ChatGPT" to "https://chatgpt.com"
+                ).forEach { (label, link) ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .clickable { go(link) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(label, color = DeskTextSecondary, fontSize = 12.sp)
+                    }
                 }
             }
         }
+
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    if (initialDesktopMode) {
+                        settings.userAgentString = DESKTOP_CHROME_UA
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                    }
+                    webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(
                             view: WebView,
@@ -658,7 +1016,7 @@ private fun BrowserContent() {
                             if (!url.isNullOrBlank()) urlField = url
                         }
                     }
-                    loadUrl("https://www.google.com")
+                    loadUrl(initialUrl)
                     webView = this
                 }
             },
@@ -676,7 +1034,258 @@ private fun BrowserContent() {
 }
 
 @Composable
-private fun FilesContent() {
+private fun BrowserNavButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = DeskTextPrimary,
+            modifier = Modifier.size(17.dp)
+        )
+    }
+}
+
+private data class SafDocItem(
+    val documentId: String,
+    val uri: Uri,
+    val name: String,
+    val mimeType: String,
+    val sizeBytes: Long
+) {
+    val isDirectory: Boolean get() = mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+    val isImage: Boolean get() = mimeType.startsWith("image/", ignoreCase = true)
+    val isText: Boolean get() = mimeType.startsWith("text/", ignoreCase = true) ||
+        name.endsWith(".txt", true) || name.endsWith(".md", true) || name.endsWith(".json", true)
+}
+
+@Composable
+private fun FilesContent(linkedFilesTreeUri: String?) {
+    if (!linkedFilesTreeUri.isNullOrBlank()) {
+        SafFilesBrowser(treeUriString = linkedFilesTreeUri)
+    } else {
+        AppPrivateFilesBrowser()
+    }
+}
+
+@Composable
+private fun SafFilesBrowser(treeUriString: String) {
+    val context = LocalContext.current
+    val treeUri = remember(treeUriString) { Uri.parse(treeUriString) }
+    val rootDocId = remember(treeUri) {
+        try {
+            DocumentsContract.getTreeDocumentId(treeUri)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    if (rootDocId == null) {
+        AppPrivateFilesBrowser()
+        return
+    }
+
+    val navStack = remember(treeUriString) { mutableStateListOf(rootDocId to "Carpeta vinculada") }
+    val currentDocId = navStack.last().first
+    val currentTitle = navStack.last().second
+
+    var items by remember { mutableStateOf<List<SafDocItem>>(emptyList()) }
+    var previewImage by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
+    var previewText by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    LaunchedEffect(treeUri, currentDocId) {
+        items = withContext(Dispatchers.IO) {
+            querySafChildren(context, treeUri, currentDocId)
+        }
+    }
+
+    if (previewImage != null) {
+        val (name, bitmap) = previewImage!!
+        Column(modifier = Modifier.fillMaxSize()) {
+            PreviewHeader(title = name, onBack = { previewImage = null })
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        return
+    }
+
+    if (previewText != null) {
+        val (name, content) = previewText!!
+        Column(modifier = Modifier.fillMaxSize()) {
+            PreviewHeader(title = name, onBack = { previewText = null })
+            Text(
+                text = content,
+                color = DeskTextPrimary,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp)
+            )
+        }
+        return
+    }
+
+    var pendingOpenItem by remember { mutableStateOf<SafDocItem?>(null) }
+    LaunchedEffect(pendingOpenItem) {
+        val item = pendingOpenItem ?: return@LaunchedEffect
+        pendingOpenItem = null
+        if (item.isImage) {
+            val bmp = withContext(Dispatchers.IO) { decodeSafImage(context, item.uri) }
+            if (bmp != null) previewImage = item.name to bmp
+        } else if (item.isText) {
+            val txt = withContext(Dispatchers.IO) { readSafText(context, item.uri) }
+            if (txt != null) previewText = item.name to txt
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .clickable {
+                        if (navStack.size > 1) navStack.removeAt(navStack.lastIndex)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowUpward,
+                    contentDescription = "Subir",
+                    tint = DeskTextPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = currentTitle,
+                color = DeskTextSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${items.size} elementos",
+                color = DeskTextSecondary,
+                fontSize = 11.sp
+            )
+        }
+
+        if (items.isEmpty()) {
+            Text(
+                text = "Carpeta vacía.",
+                color = DeskTextSecondary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(16.dp)
+            )
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(items, key = { it.documentId }) { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                when {
+                                    item.isDirectory -> navStack.add(item.documentId to item.name)
+                                    item.isImage || item.isText -> pendingOpenItem = item
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                item.isDirectory -> Icons.Rounded.Folder
+                                item.isImage -> Icons.Rounded.Image
+                                else -> Icons.Rounded.Description
+                            },
+                            contentDescription = null,
+                            tint = if (item.isDirectory || item.isImage) OnePlusRed else DeskTextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = item.name,
+                            color = DeskTextPrimary,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (!item.isDirectory) {
+                            Text(
+                                text = "${(item.sizeBytes / 1024L).coerceAtLeast(1)} KB",
+                                color = DeskTextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewHeader(title: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(DeskSurfaceElevated)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        BrowserNavButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = "Volver",
+            onClick = onBack
+        )
+        Text(
+            text = title,
+            color = DeskTextPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun AppPrivateFilesBrowser() {
     val context = LocalContext.current
     val root = remember {
         val app = context.applicationContext
@@ -723,7 +1332,7 @@ private fun FilesContent() {
         }
         if (entries.isEmpty()) {
             Text(
-                text = "Carpeta vacía. Esta vista solo accede al almacenamiento propio de OnePlusDesk (sin permisos amplios). Para el resto de tus archivos usa «Abrir en teléfono».",
+                text = "Sin carpeta vinculada aún. En el panel del teléfono toca «Vincular carpeta de archivos» para explorar Descargas, Documentos o Fotos directamente aquí en el monitor.",
                 color = DeskTextSecondary,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(16.dp)
@@ -764,6 +1373,71 @@ private fun FilesContent() {
                 }
             }
         }
+    }
+}
+
+private fun querySafChildren(context: Context, treeUri: Uri, parentDocId: String): List<SafDocItem> {
+    return try {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE
+        )
+        val results = mutableListOf<SafDocItem>()
+        context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeIdx = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+            while (cursor.moveToNext() && results.size < 200) {
+                val docId = cursor.getString(idIdx) ?: continue
+                val name = cursor.getString(nameIdx) ?: docId
+                val mime = cursor.getString(mimeIdx) ?: "application/octet-stream"
+                val size = if (cursor.isNull(sizeIdx)) 0L else cursor.getLong(sizeIdx)
+                val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                results.add(SafDocItem(docId, docUri, name, mime, size))
+            }
+        }
+        results.sortedWith(compareByDescending<SafDocItem> { it.isDirectory }.thenBy { it.name.lowercase() })
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun decodeSafImage(context: Context, uri: Uri): ImageBitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        if (bounds.outWidth.toLong() * bounds.outHeight.toLong() > 120_000_000L) return null
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1200) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val bmp = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opts)
+        } ?: return null
+        bmp.asImageBitmap()
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun readSafText(context: Context, uri: Uri): String? {
+    return try {
+        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+            val buf = CharArray(24_000)
+            val read = reader.read(buf)
+            if (read > 0) String(buf, 0, read) else ""
+        }
+    } catch (_: Exception) {
+        null
     }
 }
 

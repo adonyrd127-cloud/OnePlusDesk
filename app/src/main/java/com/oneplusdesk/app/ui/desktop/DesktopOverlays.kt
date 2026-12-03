@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneplusdesk.app.data.AppIconCache
 import com.oneplusdesk.app.data.AppInfo
+import com.oneplusdesk.app.data.DesktopWebApp
 import com.oneplusdesk.app.data.WallpaperPreset
 import com.oneplusdesk.app.data.WallpaperSelection
 import com.oneplusdesk.app.display.WindowSizeProfile
@@ -102,6 +103,7 @@ import kotlin.math.roundToInt
 fun StartMenuOverlay(
     searchQuery: String,
     filteredApps: List<AppInfo>,
+    webApps: List<DesktopWebApp> = emptyList(),
     pinnedPackageSet: Set<String>,
     desktopShortcutPackageSet: Set<String>,
     defaultWindowProfile: WindowSizeProfile,
@@ -110,6 +112,7 @@ fun StartMenuOverlay(
     onLaunchFirstResult: () -> Unit,
     onDismiss: () -> Unit,
     onLaunchApp: (String, WindowSizeProfile?) -> Unit,
+    onOpenWebApp: (DesktopWebApp) -> Unit = {},
     onOpenAppContextMenu: (AppInfo, Boolean, Boolean) -> Unit,
     onSelectDefaultProfile: (WindowSizeProfile) -> Unit,
     onExitDesktop: (() -> Unit)? = null,
@@ -215,6 +218,46 @@ fun StartMenuOverlay(
                     cursorColor = OnePlusRed
                 )
             )
+
+            if (webApps.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Web Apps de escritorio (abren directo en el monitor):",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = OnePlusRed,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(webApps, key = { it.id }) { webApp ->
+                            Surface(
+                                color = DeskSurfaceElevated,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, DeskBorderSubtle),
+                                modifier = Modifier.clickable { onOpenWebApp(webApp) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = webApp.icon(),
+                                        contentDescription = null,
+                                        tint = OnePlusRed,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = webApp.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = DeskTextPrimary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

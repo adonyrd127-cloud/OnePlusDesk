@@ -29,12 +29,15 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.DeveloperMode
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mouse
@@ -42,11 +45,17 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.oneplusdesk.app.data.DesktopWebApp
 import androidx.compose.ui.input.pointer.pointerInput
 import com.oneplusdesk.app.display.ExternalCursorController
 import androidx.compose.material3.Button
@@ -114,7 +123,8 @@ fun PhoneDashboardScreen(
     onOpenOverlayPermission: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
-    onPickGalleryWallpaper: () -> Unit
+    onPickGalleryWallpaper: () -> Unit,
+    onPickFilesFolder: () -> Unit = {}
 ) {
     val externalDisplays by viewModel.externalDisplays.collectAsStateWithLifecycle()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
@@ -176,6 +186,15 @@ fun PhoneDashboardScreen(
             BlockedLaunchPolicyCard(
                 selectedBehavior = prefs.blockedLaunchBehavior,
                 onSelectBehavior = viewModel::setBlockedLaunchBehavior
+            )
+
+            DesktopWebAppsAndFilesCard(
+                customWebApps = prefs.customWebApps,
+                hasLinkedFolder = !prefs.linkedFilesTreeUri.isNullOrBlank(),
+                onAddWebApp = viewModel::addCustomWebApp,
+                onRemoveWebApp = viewModel::removeCustomWebApp,
+                onPickFilesFolder = onPickFilesFolder,
+                onClearFilesFolder = { viewModel.setLinkedFilesTreeUri(null) }
             )
 
             OnePlusSetupGuideCard(
@@ -772,6 +791,225 @@ private fun MouseAndTouchpadCard(
                         Text("Orden", fontSize = 12.sp)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopWebAppsAndFilesCard(
+    customWebApps: List<DesktopWebApp>,
+    hasLinkedFolder: Boolean,
+    onAddWebApp: (String, String) -> Boolean,
+    onRemoveWebApp: (String) -> Unit,
+    onPickFilesFolder: () -> Unit,
+    onClearFilesFolder: () -> Unit
+) {
+    var appName by remember { mutableStateOf("") }
+    var appUrl by remember { mutableStateOf("") }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = DeskSurface),
+        border = BorderStroke(1.dp, DeskBorderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Public,
+                    contentDescription = null,
+                    tint = OnePlusRed,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column {
+                    Text(
+                        text = "Web Apps y Archivos del Monitor",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = DeskTextPrimary
+                    )
+                    Text(
+                        text = "YouTube, WhatsApp Web, Gmail, Drive, ChatGPT, Spotify y tus sitios propios en ventanas flotantes",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DeskTextSecondary
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = appName,
+                    onValueChange = { appName = it.take(32) },
+                    label = { Text("Nombre", fontSize = 12.sp) },
+                    placeholder = { Text("Ej. Notion", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(0.42f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = OnePlusRed,
+                        unfocusedBorderColor = DeskBorderSubtle,
+                        focusedTextColor = DeskTextPrimary,
+                        unfocusedTextColor = DeskTextPrimary
+                    )
+                )
+                OutlinedTextField(
+                    value = appUrl,
+                    onValueChange = { appUrl = it.take(256) },
+                    label = { Text("Sitio web", fontSize = 12.sp) },
+                    placeholder = { Text("notion.so", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(0.58f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = OnePlusRed,
+                        unfocusedBorderColor = DeskBorderSubtle,
+                        focusedTextColor = DeskTextPrimary,
+                        unfocusedTextColor = DeskTextPrimary
+                    )
+                )
+            }
+
+            Button(
+                onClick = {
+                    if (onAddWebApp(appName, appUrl)) {
+                        appName = ""
+                        appUrl = ""
+                    }
+                },
+                enabled = appName.isNotBlank() && appUrl.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OnePlusRed,
+                    contentColor = Color.White,
+                    disabledContainerColor = DeskSurfaceElevated,
+                    disabledContentColor = DeskTextSecondary
+                )
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Añadir Web App al Escritorio", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            if (customWebApps.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    customWebApps.forEach { webApp ->
+                        Surface(
+                            color = DeskSurfaceElevated,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = webApp.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = DeskTextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = webApp.url,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = DeskTextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onRemoveWebApp(webApp.id) },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Eliminar Web App",
+                                        tint = DeskTextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = DeskBorderSubtle)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FolderOpen,
+                        contentDescription = null,
+                        tint = if (hasLinkedFolder) DeskSuccessGreen else OnePlusRed,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Carpeta de archivos del escritorio",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = DeskTextPrimary
+                        )
+                        Text(
+                            text = if (hasLinkedFolder) {
+                                "Carpeta vinculada · Explora fotos y textos en el monitor"
+                            } else {
+                                "Vincula Descargas, Documentos o Fotos (SAF oficial)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = DeskTextSecondary
+                        )
+                    }
+                }
+                if (hasLinkedFolder) {
+                    IconButton(onClick = onClearFilesFolder, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Desvincular carpeta",
+                            tint = DeskTextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = onPickFilesFolder,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, DeskBorderSubtle),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = DeskTextPrimary)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    tint = OnePlusRed,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(if (hasLinkedFolder) "Cambiar carpeta vinculada" else "Vincular carpeta de archivos")
             }
         }
     }
